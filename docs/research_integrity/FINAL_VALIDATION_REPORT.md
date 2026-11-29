@@ -149,6 +149,11 @@ Fresh clone of `main` at `8df0697`:
   regenerated from `results/raw` and are byte-identical to the committed files;
   PDFs differ only in their creation timestamps. This check is now a stage of
   `verify_all.sh` (`scripts/check_figures.py`); altering one figure CSV makes it fail.
+  On the CI container (Debian trixie, a different FreeType build) the images
+  are not byte-identical to the committed ones, so the stage compares the 12 data files
+  (figure CSVs, `FIGURE_SOURCES.csv`, draw.io sources) everywhere and the 22
+  PNG/PDF images only with `AEGIS_STRICT_FIGURES=1`, which passes on the
+  reference environment.
 - The manuscript and response letter rebuilt from the clone's
   `results/paper_values.json` are identical to the delivered versions.
 - Every number typed by hand in the manuscript and letter (288 occurrences in the manuscript and 52 in the letter,
