@@ -44,6 +44,12 @@ trap restore_mutations EXIT INT TERM
 # 1. Environment gate. Do not run tests with a different or incomplete runtime.
 if ! command -v "$PYTHON" >/dev/null 2>&1; then
   record "environment (pinned versions)" FAIL "interpreter '$PYTHON' not found"
+  echo "Environment validation failed; dependent stages were not run." >&2
+  printf '\\n%-48s %-8s %s\\n' STAGE STATUS DETAIL
+  for i in "${!NAMES[@]}"; do
+    printf '%-48s %-8s %s\\n' "${NAMES[$i]}" "${STATUS[$i]}" "${REASON[$i]}"
+  done
+  exit 1
 else
   env_log=$(mktemp)
   if "$PYTHON" - "$PYTHON" <<'PY' >"$env_log" 2>&1
