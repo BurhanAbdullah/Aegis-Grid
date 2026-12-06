@@ -193,7 +193,7 @@ def fig_traffic():
            "shaped_2ms (repeat)": "shaped 2 ms\nrepeat*", "shaped_2ms_decoupled": "decoupled\n2 ms*", "shaped_1ms_decoupled": "decoupled\n1 ms*"}
     ax[0].set_xticks(range(len(conds))); ax[0].set_xticklabels([lab.get(c, c) for c in conds], fontsize=FS)
     if len(runs) > 1:
-        ax[0].text(0.99, -0.22, "* EXP-011 (new sessions)", transform=ax[0].transAxes, ha="right", fontsize=FS, color=MUTED)
+        ax[0].text(0.99, -0.22, "* repeated on new sessions", transform=ax[0].transAxes, ha="right", fontsize=FS, color=MUTED)
     ax[0].set_ylim(0.4, 1.02); ax[0].set_ylabel("Test ROC-AUC (steady vs active)\n95 % session-bootstrap CI")
     ax[0].legend(fontsize=FS, ncol=2, loc="upper right"); ax[0].set_title("(a)", loc="left", fontsize=FS); ax[1].set_axisbelow(True)
     o = ov.set_index("condition").reindex(["unshaped", "padded", "shaped_2ms", "shaped_1ms"])
@@ -237,7 +237,7 @@ def fig_agc():
     try:                                                   # EXP-012: same 240 s outage with anti-windup
         r12 = run("EXP-012"); t12 = pd.read_csv(os.path.join(r12, "timeseries.csv.gz"))
         s = t12[(t12.scenario == "drop_240s") & (t12.receiver == "secure_failsecure")]
-        ax[0].plot(s.t_s, s.f_hz - f0, color=C[3], ls="--", label="drop 240s, anti-windup (EXP-012)")
+        ax[0].plot(s.t_s, s.f_hz - f0, color=C[3], ls="--", label="drop 240 s, anti-windup")
     except SystemExit:
         r12 = None
     ax[0].axvspan(a0, a0 + 240, color="#f3f2ee", zorder=0)
