@@ -53,7 +53,7 @@ def fig_reliability():
         s = b[(b.k == k) & (b.n == n)].sort_values("mean_loss")
         ax[0].errorbar(s.mean_loss * 100, s.p_delivery, yerr=[s.p_delivery - s.ci95_lo, s.ci95_hi - s.p_delivery],
                        color=C[i % 3], ls="-" if k == n else "--", marker="o" if k == n else "s", ms=3, capsize=0,
-                       label=f"k={k}, n={n}")
+                       label=f"k={k}, n={n}", elinewidth=0.8)
     ax[0].set_xlabel("Packet loss rate (%)"); ax[0].set_ylabel("P(message delivered)")
     ax[0].set_title("(a) Independent (Bernoulli) loss", fontsize=8, loc="left")
     g = d[(d.model == "gilbert") & (d.mean_burst == 5)]
@@ -63,21 +63,37 @@ def fig_reliability():
                        color=C[i % 3], ls="-" if k == n else "--", marker="o" if k == n else "s", ms=3, capsize=0)
     ax[1].set_xlabel("Mean packet loss rate (%)")
     ax[1].set_title("(b) Gilbert burst loss, mean burst 5 packets", fontsize=8, loc="left")
+    # annotate the 10 % operating point quoted in the text (k = n = 5 versus RS(5, 7))
+    p55 = b[(b.k == 5) & (b.n == 5) & np.isclose(b.mean_loss, 0.10)].p_delivery.iloc[0]
+    p57 = b[(b.k == 5) & (b.n == 7) & np.isclose(b.mean_loss, 0.10)].p_delivery.iloc[0]
+    ax[0].axvline(10, color=MUTED, ls=":", lw=0.8)
+    ax[0].annotate(f"{p55:.3f}", (10, p55), xytext=(6, -2), textcoords="offset points", fontsize=6, color=INK)
+    ax[0].annotate(f"{p57:.3f}", (10, p57), xytext=(-24, -12), textcoords="offset points", fontsize=6, color=INK)
+    fig.text(0.5, -0.13, "solid lines: k = n, every fragment is needed;  dashed lines: RS(k, n) erasure code, any k of the n fragments suffice",
+             ha="center", fontsize=6.3, color=MUTED)
     fig.tight_layout()
     h, l = ax[0].get_legend_handles_labels()
+    l = [x.replace("k=5, n=5", "k = n = 5").replace("k=10, n=10", "k = n = 10").replace("k=20, n=20", "k = n = 20")
+          .replace("k=5, n=7", "RS(5, 7)").replace("k=10, n=15", "RS(10, 15)").replace("k=20, n=28", "RS(20, 28)") for x in l]
     fig.legend(h, l, loc="upper center", ncol=6, fontsize=6.5, bbox_to_anchor=(0.5, 0.0))
     save(fig, "Fig5_delivery_vs_loss", pd.concat([b, g]), [r])
 
 
 def fig_partial_capture():
     r = run("EXP-004"); d = pd.read_csv(os.path.join(r, "partial_capture.csv"))
-    d["label"] = d.apply(lambda x: ("XOR (legacy)" if x.scheme.startswith("legacy") else "AONT+RS") + f"\n{x.k}/{x.n}", axis=1)
-    fig, ax = plt.subplots(figsize=(3.5, 2.4))
-    cols = [C[1] if s.startswith("legacy") else C[0] for s in d.scheme]
-    ax.bar(range(len(d)), d.mean_fraction_bytes_recovered * 100, color=cols, width=0.7)
-    ax.axhline(100 / 256, color=MUTED, ls=":", lw=1); ax.text(len(d) - 0.5, 100 / 256 + 2, "chance 0.39 %", ha="right", fontsize=6.5, color=MUTED)
-    ax.set_xticks(range(len(d))); ax.set_xticklabels(d.label, fontsize=6)
-    ax.set_ylabel("Plaintext bytes recovered (%)\nfrom k−1 fragments"); ax.set_ylim(0, 100)
+    d["label"] = d.apply(lambda x: ("Legacy XOR, " if x.scheme.startswith("legacy") else "AONT + RS, ")
+                         + (f"N = {x.n}" if x.scheme.startswith("legacy") else (f"k = n = {x.k}" if x.k == x.n else f"RS({x.k}, {x.n})")), axis=1)
+    fig, ax = plt.subplots(figsize=(3.5, 2.6))
+    y = np.arange(len(d))
+    legacy = [s.startswith("legacy") for s in d.scheme]
+    v = d.mean_fraction_bytes_recovered * 100
+    ax.barh(y, v, color=[C[1] if g else C[0] for g in legacy], height=0.62, zorder=2)
+    for yi, val in zip(y, v):
+        ax.text(val + 1.5, yi, f"{val:.1f} %" if val >= 1 else f"{val:.2f} %", va="center", fontsize=6, color=INK)
+    ax.set_title("random guessing recovers 0.39 % of bytes", fontsize=6.3, color=MUTED, loc="right")
+    ax.set_yticks(y); ax.set_yticklabels(d.label, fontsize=6.3); ax.invert_yaxis()
+    ax.grid(axis="y", visible=False); ax.set_xlim(0, 112)
+    ax.set_xlabel("Plaintext bytes recovered from all fragments but one (%)", fontsize=7)
     fig.tight_layout(); save(fig, "Fig6_partial_capture", d.drop(columns="label"), [r])
 
 
@@ -101,6 +117,12 @@ def fig_protocols():
     ax[1].errorbar(d.oneway_us_p99, y, fmt="|", color=INK, ms=6)
     ax[1].set_xlabel("Time (µs)")
     ax[1].set_title("(b) one-way latency, 96-byte message", loc="left", fontsize=7.5)
+    from matplotlib.patches import Patch
+    from matplotlib.lines import Line2D
+    fig.legend([Patch(color=C[1]), Patch(color=C[0]), Patch(color=C[2]), Patch(color="#bbbbbb"),
+                Line2D([], [], marker="|", ls="", color=INK, ms=7)],
+               ["TLS 1.3", "AGP/1 (this paper)", "HMAC (IEC 62351-6 style)", "bar = median", "| = 99th percentile"],
+               loc="upper center", ncol=5, fontsize=6.3, bbox_to_anchor=(0.6, 0.0))
     fig.tight_layout(); save(fig, "Fig11_protocol_baselines", d, [r])
 
 
@@ -111,23 +133,26 @@ def fig_cap():
     var = ["CAP", "EWMA", "CUSUM", "Shewhart", "static_n=7", "static_n=10"]
     fig, ax = plt.subplots(1, 3, figsize=(7.0, 2.5))
     w = 0.13
+    mk = ["o", "s", "^", "D", "x", "+"]
+    col9 = [C[0], C[1], C[2], C[3], MUTED, INK]
     for i, v in enumerate(var):
         s = d[d.variant == v].set_index("family")
-        ax[0].bar(np.arange(6) + (i - 2.5) * w, [s.loc[f, "delivery_under_attack"] for f in fams], w, color=C[i], label=v)
-    ax[0].set_xticks(range(6)); ax[0].set_xticklabels(short, rotation=40, fontsize=6); ax[0].set_ylim(0.7, 1.0)
-    ax[0].set_ylabel("Delivery during attack"); ax[0].set_title("(a)", loc="left", fontsize=8)
+        ax[0].scatter(np.arange(6) + (i - 2.5) * w, [s.loc[f, "delivery_under_attack"] for f in fams], s=12,
+                      marker=mk[i], color=col9[i], label=v.replace("static_n=", "static n = "), zorder=3, linewidths=0.9)
+    ax[0].set_xticks(range(6)); ax[0].set_xticklabels(short, rotation=40, fontsize=6); ax[0].set_ylim(0.75, 1.01)
+    ax[0].set_ylabel("Delivery during attack"); ax[0].set_title("(a) delivery per attack family", loc="left", fontsize=7.5)
     for i, v in enumerate(var[:4]):
         s = d[d.variant == v].set_index("family")
-        ax[1].scatter([s.loc["benign", "false_onsets_per_1000"]], [s.loc["A4_slow_ramp", "delay_mean"]], color=C[i], s=22, zorder=3)
+        ax[1].scatter([s.loc["benign", "false_onsets_per_1000"]], [s.loc["A4_slow_ramp", "delay_mean"]], color=col9[i], marker=mk[i], s=22, zorder=3)
         ax[1].annotate(v, (s.loc["benign", "false_onsets_per_1000"], s.loc["A4_slow_ramp", "delay_mean"]), fontsize=6,
                        xytext=(4, 2), textcoords="offset points")
     ax[1].set_xlabel("False adaptations per 1000 benign epochs"); ax[1].set_ylabel("Mean detection delay,\nslow ramp (epochs)")
-    ax[1].set_title("(b)", loc="left", fontsize=8)
+    ax[1].set_title("(b) lower left is better", loc="left", fontsize=7.5)
     ax[2].plot(sw.theta, sw.false_onsets_per_1000_benign, color=C[0], marker="o", ms=3, label="false adaptations /1000")
     ax[2].set_xscale("log"); ax[2].set_xlabel("CAP threshold θ"); ax[2].set_ylabel("False adaptations per 1000\nbenign epochs")
     cal = pd.read_csv(os.path.join(r, "calibration.csv")).set_index("variant").loc["CAP", "theta"]
     ax[2].axvline(cal, color=MUTED, ls=":", lw=1); ax[2].text(cal * 1.1, ax[2].get_ylim()[1] * 0.8, f"calibrated θ={cal:.2f}", fontsize=6, color=MUTED)
-    ax[2].set_title("(c)", loc="left", fontsize=8)
+    ax[2].set_title("(c) CAP threshold sweep", loc="left", fontsize=7.5)
     fig.tight_layout()
     h, l = ax[0].get_legend_handles_labels(); fig.legend(h, l, loc="upper center", ncol=6, fontsize=6.5, bbox_to_anchor=(0.5, 0.0))
     save(fig, "Fig9_cap_vs_baselines", d, [r])
@@ -208,6 +233,14 @@ def fig_agc():
     ax[0].axvspan(a0, a0 + 240, color="#f3f2ee", zorder=0)
     for y in (-band, band):
         ax[0].axhline(y, color=MUTED, ls=":", lw=1)
+    ax[0].text(415, band + 0.02, "±0.2 Hz band (assumed)", fontsize=5.6, color=MUTED, ha="right")
+    summ = pd.read_csv(os.path.join(r, "summary.csv"))
+    fv = summ[(summ.scenario == "drop_240s") & (summ.receiver == "secure_failsecure")].first_ss_violation_after_attack_start_s
+    if len(fv) and pd.notna(fv.iloc[0]):
+        tv = a0 + float(fv.iloc[0])
+        ax[0].plot([tv], [-band], marker="v", color=INK, ms=4, zorder=4)
+        ax[0].annotate(f"band left {float(fv.iloc[0]):g} s\nafter commands stopped", (tv, -band), xytext=(120, 0.42),
+                       textcoords="data", fontsize=5.8, color=INK, arrowprops=dict(arrowstyle="-", color=INK, lw=0.6))
     ax[0].set_xlabel("Time (s)"); ax[0].set_ylabel("Frequency deviation (Hz)")
     ax[0].set_title("(a) AGC commands dropped; U_safe = hold", loc="left", fontsize=7.5); ax[0].legend(fontsize=6.3)
     for i, (sc, rc, lab) in enumerate([("forge_60s", "insecure_accept_all", "forged, unauthenticated"),
@@ -217,6 +250,7 @@ def fig_agc():
         s = t[(t.scenario == sc) & (t.receiver == rc)]
         ax[1].plot(s.t_s, s.f_hz - f0, color=C[[1, 0, 2, 3][i]], label=lab)
     ax[1].axvspan(a0, a0 + 60, color="#f3f2ee", zorder=0)
+    ax[1].text(a0 + 3, 0.62, "attack\n60–120 s", fontsize=5.6, color=MUTED, va="top")
     for y in (-band, band):
         ax[1].axhline(y, color=MUTED, ls=":", lw=1)
     ax[1].set_xlabel("Time (s)"); ax[1].set_title("(b) forged / replayed / delayed commands", loc="left", fontsize=7.5)
