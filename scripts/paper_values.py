@@ -212,7 +212,9 @@ def main():
         V[f"p9_{i}_name"] = x.configuration
         for m in ("handshake_wall_ms_median", "handshake_wall_ms_p99", "handshake_bytes_total", "oneway_us_median", "oneway_us_p99", "wire_bytes_per_96B_message"):
             V[f"p9_{i}_{m}"] = None if pd.isna(x[m]) else f(x[m], 2)
-    V["p9_ratio_agp_tls"] = f(V["p9_6_handshake_wall_ms_median"] / V["p9_0_handshake_wall_ms_median"], 1)
+    # like-for-like suites (KF-025): AGP/1 0x0101 vs TLS ML-KEM-768, AGP/1 0x0102 vs TLS X25519MLKEM768
+    V["p9_ratio_agp_tls_mlkem"] = f(V["p9_6_handshake_wall_ms_median"] / V["p9_2_handshake_wall_ms_median"], 1)
+    V["p9_ratio_agp_tls_hybrid"] = f(V["p9_8_handshake_wall_ms_median"] / V["p9_0_handshake_wall_ms_median"], 1)
     assert "0x0101" in V["p9_6_name"] and "mutual" in V["p9_0_name"] and "X25519MLKEM768" in V["p9_0_name"]
     # EXP-013 TLS chain-matched
     try:

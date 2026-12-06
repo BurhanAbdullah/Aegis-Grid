@@ -14,8 +14,10 @@ Baselines are implemented in `baselines/` and evaluated at matched settings.
 | Unshaped / padded traffic | `exp005_traffic_capture.py` | same workload, sessions and codes | EXP-005/006 |
 
 ## Main findings (from the registered runs)
-- AGP/1 handshake ≈1.2× the wall time of mutual TLS 1.3 with the same primitives;
-  bytes equal within a few percent once certificate chains are matched (EXP-013).
+- AGP/1 handshake wall time ≈1.6× mutual TLS 1.3 with ML-KEM-768 (5.74 vs 3.55 ms) and
+  ≈1.2× with the hybrid group (5.68 vs 4.79 ms), each with ML-DSA-65; bytes within
+  about 2 % once certificate chains are matched (EXP-013: 20 042 vs 20 482 B and
+  20 106 vs 20 546 B).
 - AGP/1 per-message latency ≈2× TLS on loopback (Python record path; RS(5,7) ≈4×).
 - CAP is not better than CUSUM (false adaptations) or EWMA (ramp delay).
 - Fail-secure rejects forged/replayed commands that move an insecure receiver
