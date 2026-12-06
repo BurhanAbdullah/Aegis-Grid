@@ -13,10 +13,10 @@ The candidate manuscript is not committed in the repository. The repository's `c
 
 ## Critical manuscript/repository discrepancies
 
-1. **Reference list is not in the state claimed by the historical validation report.** The candidate PDF still contains duplicate bibliography entries: [1] and [30] are the same Chawla et al. paper; [13] and [20] are the same NIST announcement; [22] and [33] are the same Naz et al. paper. The PDF also cites Gu et al. as the 2022 arXiv preprint at [24], whereas the repository's final validation report says the journal version was substituted. The uploaded PDF therefore does not match that report.
+1. **Reference list is not in the state claimed by the historical validation report.** The candidate PDF still contains duplicate bibliography entries: [1] and [30] are the same Chawla et al. paper; [13] and [20] are the same NIST announcement; [22] and [33] are the same Naz et al. paper. The PDF also cites Gu et al. as the 2022 arXiv preprint at [24], whereas the repository's final validation report says the journal version was substituted. The verified journal record is IEEE Transactions on Information Theory, vol. 68, no. 10, pp. 6904–6914, Oct. 2022, DOI 10.1109/TIT.2022.3174008. The uploaded PDF therefore does not match that report.
 2. **Authorship metadata is not cleanly mapped.** The PDF retains five authors and both corresponding-author markers, consistent with the original. However, the affiliation list uses marker 3 twice while the author line has only one superscript 3 for Mohit Bajaj; the mapping of the additional University of Business and Technology address is ambiguous. Do not silently change author order, affiliations or corresponding authors. The original source must be used to resolve the marker mapping.
 3. **Branding remains in the paper.** The PDF uses “Aegis-Grid” in the abstract, body, figure caption, Table 12 and conclusion, and uses “AGP/1” throughout. The clean-room instruction in the project conversation requires an unbranded research manuscript and a neutral title. This is not yet satisfied.
-4. **The abstract has a wording defect and a timing-boundary ambiguity.** “a package-transform all-or-nothing transform” is repetitive. It juxtaposes the 3.72 ms CPU handshake cost with 5.74 ms vs 4.79 ms loopback wall times without making the different measurement boundaries sufficiently explicit. State separately: EXP-002 CPU time, EXP-009 socket wall time, and EXP-013 in-memory TLS CPU time.
+4. **The abstract contains a materially mismatched TLS comparison.** “a package-transform all-or-nothing transform” is repetitive. More importantly, it compares the AGP/1 ML-KEM-768/ML-DSA-65 socket handshake (5.74 ms) with the TLS hybrid X25519+ML-KEM-768/ML-DSA-65 result (4.79 ms), while calling them the same primitives. Table 11 and Section 4.9 show the correct same-suite comparison: AGP/1 ML-KEM-768/ML-DSA-65 5.74 ms vs mutual TLS ML-KEM-768/ML-DSA-65 3.55 ms; for the hybrid suite, AGP/1 5.68 ms vs mutual TLS 4.79 ms. The abstract must state both pairs and keep EXP-002 CPU time (3.72 ms) separate from EXP-009 socket wall time and EXP-013 in-memory TLS CPU time.
 5. **The Data and Code Availability statement is incomplete for archival publication.** It points to commit `af9c513` and branch `main`, says there is no archival identifier, and acknowledges restrictions on redistribution/derivative use. It must be updated only after the final reviewed commit is established; do not claim a DOI or unrestricted reuse.
 6. **The historical validation report is stale on author count and reference status.** It says the manuscript lists one author and that Gu et al. was changed to the journal version. The uploaded PDF lists five authors and still cites the arXiv version. This requires a dated addendum/correction to the audit record; do not overwrite the historical report.
 7. **Figure-check CI failure was real.** GitHub run #113 (PR #12 initial head) passed environment, compile, 102 tests, four mutation checks, provenance, 1,172 paper-value derivations and all nine smoke runners, but failed because cross-environment PNG/PDF renders were compared byte-for-byte. The fix now checks data/source/diagram files strictly and makes image byte comparison opt-in via `AEGIS_STRICT_FIGURES=1`. It does not relax numerical or CSV checks.
@@ -73,3 +73,23 @@ The verbatim Reviewer 2 report has 13 numbered requests. The following status is
 ## Execution boundary
 
 This audit does not claim that full, registered experiments have been rerun on GitHub. PR #12's GitHub workflow run #113 executed the smoke configurations only. The 1,172-value check derives values from committed raw runs; it does not independently replicate the full data-collection experiments. Full experiment replication, external network validation, embedded hardware, formal safety proof and independent replication remain separate evidence requirements.
+
+
+## Exact abstract corrections supported by the current evidence
+
+The abstract should not present 3.72 ms CPU time as though it were directly comparable to the 5.74/4.79 ms socket wall-time values. The two correct matched-suite socket comparisons from Table 11 are:
+- ML-KEM-768/ML-DSA-65: AGP/1 5.74 ms vs mutual TLS 3.55 ms.
+- X25519+ML-KEM-768/ML-DSA-65 hybrid: AGP/1 5.68 ms vs mutual TLS 4.79 ms.
+
+The CPU comparison in EXP-013 is a separate measurement boundary:
+- AGP/1 ML-KEM-768/ML-DSA-65: 3.72 ms median CPU, both parties in memory (EXP-002).
+- TLS ML-KEM-768/ML-DSA-65 leaf-only: 3.08 ms median CPU, both parties in memory (EXP-013).
+
+The abstract should explicitly say that 0.977 delivery at 10% loss is for the independent/Bernoulli loss model; the burst-loss result is lower and must not be silently conflated with it.
+
+## Verified bibliographic correction
+
+Replace the current [24] arXiv-only entry with the journal publication:
+Y. Gu, S. Akao, N. N. Esfahani, Y. Miao, and K. Sakurai, “On the Information-Theoretic Security of Combinatorial All-or-Nothing Transforms,” *IEEE Transactions on Information Theory*, vol. 68, no. 10, pp. 6904–6914, Oct. 2022, doi: 10.1109/TIT.2022.3174008.
+
+This reference is foundational context for combinatorial AONTs; it must not be cited as a proof of the specific package-transform construction implemented here.
