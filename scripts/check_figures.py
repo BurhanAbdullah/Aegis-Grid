@@ -1,4 +1,12 @@
-"""Reproduce all committed figures and diagrams from committed source runs."""
+"""Reproduce all committed figures and diagrams from committed source runs.
+
+Data files (the CSV behind every figure, FIGURE_SOURCES.csv, the draw.io
+sources) must be identical everywhere. PNG and PDF images are identical only
+with the same matplotlib and FreeType build as the reference environment, so
+they are compared only when AEGIS_STRICT_FIGURES=1 (PDF CreationDate and
+ModDate entries excluded); otherwise they are regenerated and counted. Every
+checked difference is reported with a visual diagnostic. Exit 1 on any
+difference that is checked."""
 import glob
 import os
 import re
@@ -77,11 +85,16 @@ with tempfile.TemporaryDirectory() as out:
         for p in glob.glob(os.path.join(out, "**", "*.*"), recursive=True)
         if os.path.isfile(p)
     )
+    strict = os.environ.get("AEGIS_STRICT_FIGURES") == "1"
+    is_image = lambda p: p.endswith((".png", ".pdf"))
     bad = sorted(set(committed) ^ set(generated))
-    bad += [
+    differ = [
         p for p in sorted(set(committed) & set(generated))
         if content(os.path.join(FIG, p)) != content(os.path.join(out, p))
     ]
+    bad += [p for p in differ if strict or not is_image(p)]
+    n_data = sum(not is_image(p) for p in committed)
+    n_img = len(committed) - n_data
     if bad:
         print(f"MISMATCH: {len(bad)} figure files")
         for path in bad:
@@ -100,4 +113,8 @@ with tempfile.TemporaryDirectory() as out:
         for path in generated:
             print(f"  {path}")
         sys.exit(1)
-    print(f"{len(committed)} figure files reproduced from the committed runs")
+    if strict:
+        print(f"{len(committed)} figure files byte-identical (strict: {n_data} data, {n_img} images)")
+    else:
+        print(f"{n_data} figure data files identical; {n_img} images regenerated, "
+              f"{n_img - len(differ)} byte-identical (images compared only with AEGIS_STRICT_FIGURES=1)")
