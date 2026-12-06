@@ -1,17 +1,15 @@
-"""Check that committed figures are regenerated from committed result runs.
+"""Check that every committed figure is reproduced from the committed run
+directories: regenerate figures/ and figures/diagrams/ into a temporary
+directory with scripts/make_figures.py and scripts/make_diagrams.py and compare
+each file byte for byte.
 
-All figure source CSVs, source manifests and editable draw.io diagrams must
-match exactly. PNG/PDF rendering can vary across Matplotlib/FreeType builds;
-those are checked byte-for-byte only in the pinned reference environment with
-AEGIS_STRICT_FIGURES=1. They are always regenerated to ensure the render path
-completes. Exit 1 on any mismatch that is expected to be deterministic.
-"""
-import glob
-import os
-import re
-import subprocess
-import sys
-import tempfile
+Data files (the CSV behind every figure, FIGURE_SOURCES.csv, the draw.io
+sources) must be identical everywhere. PNG and PDF images are identical only
+with the same matplotlib and FreeType build as the reference environment, so
+they are compared only when AEGIS_STRICT_FIGURES=1 (PDF CreationDate and
+ModDate entries excluded); otherwise they are regenerated and counted. Exit 1
+on any difference that is checked."""
+import glob, os, re, subprocess, sys, tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 FIG = os.path.join(ROOT, "figures")
@@ -26,48 +24,23 @@ def content(path):
 with tempfile.TemporaryDirectory() as out:
     env = dict(os.environ, FIGURES_OUT=out)
     for script in ("make_figures.py", "make_diagrams.py"):
-        subprocess.run(
-            [sys.executable, os.path.join(ROOT, "scripts", script)],
-            check=True, cwd=ROOT, env=env, stdout=subprocess.DEVNULL
-        )
-
-    committed = sorted(
-        os.path.relpath(p, FIG)
-        for p in glob.glob(os.path.join(FIG, "**", "*.*"), recursive=True)
-    )
-    generated = sorted(
-        os.path.relpath(p, out)
-        for p in glob.glob(os.path.join(out, "**", "*.*"), recursive=True)
-    )
+        subprocess.run([sys.executable, os.path.join(ROOT, "scripts", script)], check=True, cwd=ROOT,
+                       env=env, stdout=subprocess.DEVNULL)
+    committed = sorted(os.path.relpath(p, FIG) for p in glob.glob(os.path.join(FIG, "**", "*.*"), recursive=True))
+    generated = sorted(os.path.relpath(p, out) for p in glob.glob(os.path.join(out, "**", "*.*"), recursive=True))
     strict = os.environ.get("AEGIS_STRICT_FIGURES") == "1"
     is_image = lambda p: p.endswith((".png", ".pdf"))
-    missing_or_extra = sorted(set(committed) ^ set(generated))
-    common = sorted(set(committed) & set(generated))
-    differ = [
-        p for p in common
-        if content(os.path.join(FIG, p)) != content(os.path.join(out, p))
-    ]
-    bad = missing_or_extra + [
-        p for p in differ if strict or not is_image(p)
-    ]
+    bad = sorted(set(committed) ^ set(generated))
+    differ = [p for p in sorted(set(committed) & set(generated))
+              if content(os.path.join(FIG, p)) != content(os.path.join(out, p))]
+    bad += [p for p in differ if strict or not is_image(p)]
     n_data = sum(not is_image(p) for p in committed)
-    n_images = len(committed) - n_data
-
+    n_img = len(committed) - n_data
 if bad:
-    print(
-        "MISMATCH:",
-        ", ".join(p for p in bad if not is_image(p)) or "-",
-        "| images:",
-        ", ".join(p for p in bad if is_image(p)) or "-"
-    )
-    sys.exit(1)
-
+    print("MISMATCH:", ", ".join(p for p in bad if not is_image(p)) or "-", "| images:",
+          ", ".join(p for p in bad if is_image(p)) or "-"); sys.exit(1)
 if strict:
-    print(f"{len(committed)} files byte-identical (strict: {n_data} data, {n_images} images)")
+    print(f"{len(committed)} figure files byte-identical (strict: {n_data} data, {n_img} images)")
 else:
-    n_same_images = sum(p not in differ for p in committed if is_image(p))
-    print(
-        f"{n_data} figure data/source files identical; "
-        f"{n_images} images regenerated, {n_same_images} byte-identical "
-        "(image byte comparison requires AEGIS_STRICT_FIGURES=1)"
-    )
+    print(f"{n_data} figure data files identical; {n_img} images regenerated, "
+          f"{n_img - len(differ)} byte-identical (images compared only with AEGIS_STRICT_FIGURES=1)")
