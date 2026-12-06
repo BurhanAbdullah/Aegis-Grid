@@ -26,3 +26,74 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           ./scripts/verify_all.sh --smoke
+
+  full-research-reproduction:
+    # The expensive full experiment rerun is scoped to the dedicated audit PR.
+    # It writes only to the runner's temporary directory and never changes the
+    # committed evidence under results/raw.
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 12
+    runs-on: ubuntu-latest
+    container: python:3.13-trixie
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Record reproduction environment
+        run: |
+          python - <<'PY'
+          import json, platform, ssl, sys
+          from importlib.metadata import version
+          print(json.dumps({
+              "python": sys.version,
+              "platform": platform.platform(),
+              "machine": platform.machine(),
+              "python_ssl_openssl": ssl.OPENSSL_VERSION,
+              "packages": {p: version(p) for p in (
+                  "cryptography", "numpy", "scipy", "scikit-learn",
+                  "pandas", "matplotlib", "andes", "pytest"
+              )}
+          }, indent=2))
+          PY
+      - name: Re-run all registered full experiment configurations
+        env:
+          AEGIS_RESULTS_DIR: ${{ runner.temp }}/aegis-full-reproduction
+        run: |
+          set -euo pipefail
+          mkdir -p "$AEGIS_RESULTS_DIR"
+          run() {
+            echo "::group::$1"
+            echo "UTC start: $(date -u +%FT%TZ)"
+            python "$2" "$3"
+            echo "UTC finish: $(date -u +%FT%TZ)"
+            echo "::endgroup::"
+          }
+          # Independent primitive, loss, and partial-capture experiments.
+          run "EXP-002 crypto benchmarks" experiments/runners/exp002_crypto_bench.py experiments/configs/EXP-002_crypto_bench.json
+          run "EXP-003 reliability Monte Carlo" experiments/runners/exp003_reliability.py experiments/configs/EXP-003_reliability.json
+          run "EXP-004 partial-capture/AONT" experiments/runners/exp004_partial_capture.py experiments/configs/EXP-004_partial_capture.json
+          # Real loopback traces, followed by the unchanged held-out attacker.
+          run "EXP-005 traffic capture" experiments/runners/exp005_traffic_capture.py experiments/configs/EXP-005_traffic_capture.json
+          run "EXP-006 traffic attacker" experiments/runners/exp006_traffic_attacker.py experiments/configs/EXP-006_traffic_attacker.json
+          # Detector and plant simulations.
+          run "EXP-007 CAP and baselines" experiments/runners/exp007_cap_detection.py experiments/configs/EXP-007_cap_detection.json
+          run "EXP-008 IEEE 14-bus AGC" experiments/runners/exp008_cyberphysical_agc.py experiments/configs/EXP-008_cyberphysical_agc.json
+          # Socket-level protocol comparison and separate in-memory TLS follow-up.
+          run "EXP-009 TLS/HMAC/protocol baselines" experiments/runners/exp009_protocol_baselines.py experiments/configs/EXP-009_protocol_baselines.json
+          run "EXP-013 chain-matched TLS" experiments/runners/exp013_tls_chain_matched.py experiments/configs/EXP-013_tls_chain_matched.json
+          # Registered follow-ups: independent producer, attacker, anti-windup, actuator headroom.
+          run "EXP-010 decoupled traffic capture" experiments/runners/exp005_traffic_capture.py experiments/configs/EXP-010_decoupled_shaping.json
+          run "EXP-011 attacker on decoupled traces" experiments/runners/exp006_traffic_attacker.py experiments/configs/EXP-011_attacker_on_decoupled.json
+          run "EXP-012 AGC anti-windup" experiments/runners/exp008_cyberphysical_agc.py experiments/configs/EXP-012_agc_antiwindup.json
+          run "EXP-014 actuator headroom" experiments/runners/exp008_cyberphysical_agc.py experiments/configs/EXP-014_actuator_headroom.json
+          echo "All full experiment runners completed. Raw outputs are temporary CI artifacts, not committed evidence."
+      - name: Upload full reproduction outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegis-grid-full-reproduction-${{ github.run_id }}
+          path: ${{ runner.temp }}/aegis-full-reproduction/
+          if-no-files-found: warn
+          retention-days: 30
