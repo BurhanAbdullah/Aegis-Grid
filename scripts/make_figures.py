@@ -58,18 +58,21 @@ def fig_reliability():
     r = run("EXP-003"); d = pd.read_csv(os.path.join(r, "delivery_montecarlo.csv"))
     fig, ax = plt.subplots(1, 2, figsize=(7.0 * K, 2.6 * K), sharey=True)
     b = d[d.model == "bernoulli"]
-    for i, (k, n) in enumerate([(5, 5), (10, 10), (20, 20), (5, 7), (10, 15), (20, 28)]):
+    # k = N = 5, 10, 20, 30 (every fragment needed) and RS(k, N) codes; RS(k, N) uses the colour of its k
+    codes = [(5, 5), (10, 10), (20, 20), (30, 30), (5, 7), (10, 15), (20, 28)]
+    col = {5: C[0], 10: C[1], 20: C[2], 30: C[3]}
+    for k, n in codes:
         s = b[(b.k == k) & (b.n == n)].sort_values("mean_loss")
         ax[0].errorbar(s.mean_loss * 100, s.p_delivery, yerr=[s.p_delivery - s.ci95_lo, s.ci95_hi - s.p_delivery],
-                       color=C[i % 3], ls="-" if k == n else "--", marker="o" if k == n else "s", ms=3 * K, capsize=0,
-                       label=f"k={k}, n={n}", elinewidth=0.8 * K)
+                       color=col[k], ls="-" if k == n else "--", marker="o" if k == n else "s", ms=3 * K, capsize=0,
+                       label=f"k = N = {k}" if k == n else f"RS({k}, {n})", elinewidth=0.8 * K)
     ax[0].set_xlabel("Packet loss rate (%)"); ax[0].set_ylabel("P(message delivered)")
     ax[0].set_title("(a) Independent (Bernoulli) loss", fontsize=FS, loc="left")
     g = d[(d.model == "gilbert") & (d.mean_burst == 5)]
-    for i, (k, n) in enumerate([(5, 5), (10, 10), (20, 20), (5, 7), (10, 15), (20, 28)]):
+    for k, n in codes:
         s = g[(g.k == k) & (g.n == n)].sort_values("mean_loss")
         ax[1].errorbar(s.mean_loss * 100, s.p_delivery, yerr=[s.p_delivery - s.ci95_lo, s.ci95_hi - s.p_delivery],
-                       color=C[i % 3], ls="-" if k == n else "--", marker="o" if k == n else "s", ms=3 * K, capsize=0)
+                       color=col[k], ls="-" if k == n else "--", marker="o" if k == n else "s", ms=3 * K, capsize=0)
     ax[1].set_xlabel("Mean packet loss rate (%)")
     ax[1].set_title("(b) Gilbert burst loss, mean burst 5 packets", fontsize=FS, loc="left")
     # annotate the 10 % operating point quoted in the text (k = n = 5 versus RS(5, 7))
@@ -78,20 +81,18 @@ def fig_reliability():
     ax[0].axvline(10, color=MUTED, ls=":", lw=0.8 * K)
     ax[0].annotate(f"{p55:.3f}", (10, p55), xytext=(6 * K, -2 * K), textcoords="offset points", fontsize=FS, color=INK)
     ax[0].annotate(f"{p57:.3f}", (10, p57), xytext=(-24 * K, -12 * K), textcoords="offset points", fontsize=FS, color=INK)
-    fig.text(0.5, -0.13, "solid lines: k = n, every fragment is needed;  dashed lines: RS(k, n) erasure code, any k of the n fragments suffice",
+    fig.text(0.5, -0.13, "solid lines: k = N, every fragment is needed;  dashed lines: RS(k, N) erasure code, any k of the N fragments suffice",
              ha="center", fontsize=FS, color=MUTED)
     fig.tight_layout()
     h, l = ax[0].get_legend_handles_labels()
-    l = [x.replace("k=5, n=5", "k = n = 5").replace("k=10, n=10", "k = n = 10").replace("k=20, n=20", "k = n = 20")
-          .replace("k=5, n=7", "RS(5, 7)").replace("k=10, n=15", "RS(10, 15)").replace("k=20, n=28", "RS(20, 28)") for x in l]
-    fig.legend(h, l, loc="upper center", ncol=6, fontsize=FS, bbox_to_anchor=(0.5, 0.0))
+    fig.legend(h, l, loc="upper center", ncol=7, fontsize=FS, bbox_to_anchor=(0.5, 0.0))
     save(fig, "Fig5_delivery_vs_loss", pd.concat([b, g]), [r])
 
 
 def fig_partial_capture():
     r = run("EXP-004"); d = pd.read_csv(os.path.join(r, "partial_capture.csv"))
-    d["label"] = d.apply(lambda x: ("Legacy XOR, " if x.scheme.startswith("legacy") else "AONT + RS, ")
-                         + (f"N = {x.n}" if x.scheme.startswith("legacy") else (f"k = n = {x.k}" if x.k == x.n else f"RS({x.k}, {x.n})")), axis=1)
+    d["label"] = d.apply(lambda x: ("Simple XOR, " if x.scheme.startswith("legacy") else "AONT + RS, ")
+                         + (f"N = {x.n}" if x.scheme.startswith("legacy") else (f"k = N = {x.k}" if x.k == x.n else f"RS({x.k}, {x.n})")), axis=1)
     fig, ax = plt.subplots(figsize=(3.5 * K, 2.6 * K))
     y = np.arange(len(d))
     legacy = [s.startswith("legacy") for s in d.scheme]
@@ -148,7 +149,7 @@ def fig_cap():
     for i, v in enumerate(var):
         s = d[d.variant == v].set_index("family")
         ax[0].scatter(np.arange(6) + (i - 2.5) * w, [s.loc[f, "delivery_under_attack"] for f in fams], s=12 * K ** 2,
-                      marker=mk[i], color=col9[i], label=v.replace("static_n=", "static n = "), zorder=3, linewidths=0.9 * K)
+                      marker=mk[i], color=col9[i], label=v.replace("static_n=", "static N = "), zorder=3, linewidths=0.9 * K)
     ax[0].set_xticks(range(6)); ax[0].set_xticklabels(short, rotation=40, fontsize=FS); ax[0].set_ylim(0.75, 1.01)
     ax[0].set_ylabel("Delivery during attack"); ax[0].set_title("(a) delivery per attack family", loc="left", fontsize=FS)
     for i, v in enumerate(var[:4]):
