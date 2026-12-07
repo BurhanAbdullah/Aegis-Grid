@@ -43,7 +43,7 @@ OpenSSL 3.5.9, scikit-learn 1.9.1, ANDES 2.0.0.
 | EXP-007 | CAP vs CUSUM, EWMA, Shewhart | CAP not better than CUSUM or EWMA (KF-017) | SIMULATION RESULT |
 | EXP-008/012 | Fail-secure AGC on IEEE 14-bus | forged commands rejected; hold time bounded; anti-windup removes overshoot | SIMULATION RESULT; limits are ASSUMPTION (SOGL) |
 | EXP-014 | Governor (actuator) limits during the fail-secure hold | limits not binding before the band is left; Eq. (6) estimate not conservative (0.61–0.88) | SIMULATION RESULT |
-| EXP-009/013 | AGP/1 vs TLS 1.3 and HMAC | AGP/1 5.74 ms vs TLS hybrid mutual 4.79 ms wall; chain-matched TLS 20 546 B vs AGP/1 20 042 B | HARDWARE MEASUREMENT (loopback) |
+| EXP-009/013 | AGP/1 vs TLS 1.3 and HMAC | AGP/1 0x0101 5.74 ms vs TLS ML-KEM-768 mutual 3.55 ms; 0x0102 5.68 ms vs TLS hybrid mutual 4.79 ms (wall); chain-matched TLS 20 482 / 20 546 B vs AGP/1 20 042 / 20 106 B | HARDWARE MEASUREMENT (loopback) |
 
 Failed and superseded runs are kept and listed in `EXPERIMENT_REGISTER.md`.
 EXP-002/003/004 were rerun on a clean tree; the stochastic EXP-003/004 reruns are
@@ -165,3 +165,12 @@ Fresh clone of `main` at `8df0697`:
 - One reference was improved: Gu et al. is cited in its journal version (IEEE
   Trans. Inf. Theory 68(10), 2022) instead of the arXiv preprint. The eight
   details flagged for author confirmation remain open.
+
+### Like-for-like protocol comparison (2026-12-06)
+
+A further cross-check found that the AGP/1–TLS comparison paired unlike suites
+(AGP/1 0x0101 with hybrid TLS) while calling them "the same primitives"
+(KF-025). `p9_ratio_agp_tls` is replaced by `p9_ratio_agp_tls_mlkem` (0x0101 vs
+TLS ML-KEM-768: 5.74 vs 3.55 ms, 1.6×) and `p9_ratio_agp_tls_hybrid` (0x0102 vs
+TLS X25519MLKEM768: 5.68 vs 4.79 ms, 1.2×); `paper_values.json` now holds 1173
+values. No measurement changed.
