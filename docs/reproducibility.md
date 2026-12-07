@@ -36,6 +36,8 @@ python3 scripts/make_figures.py      # figures/*.png (600 dpi), *.pdf, *.csv, FI
 python3 scripts/make_diagrams.py     # figures/diagrams/*.drawio (+ PNG/PDF)
 ```
 Set `AEGIS_RESULTS_DIR` to write runs elsewhere. Seeds are in the configs.
+Figures and diagrams use Times New Roman at 20 pt. Where that font is not installed,
+matplotlib falls back to STIX: the images then differ, but the figure data (CSV) do not.
 Stochastic experiments (EXP-003/004/006/007/008/011/012/014) reproduce exactly from
 their seeds on the pinned versions; timing experiments (EXP-002/005/009/010/013)
 reproduce in distribution only and will differ on other hardware.
