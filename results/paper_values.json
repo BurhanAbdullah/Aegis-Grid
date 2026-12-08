@@ -1194,8 +1194,8 @@
  "p13_MLKEM768_mutual_leaf_only_cpu_med_ms": 3.08,
  "p13_MLKEM768_mutual_leaf_only_cpu_p99_ms": 7.53,
  "p13_MLKEM768_mutual_leaf_only_chains": "1/1",
- "n_tests": 102,
- "n_security_tests": 46,
+ "n_tests": 119,
+ "n_security_tests": 63,
  "_sources": {
   "EXP-002": "results/raw/EXP-002/run_20261123T193428Z",
   "EXP-003": "results/raw/EXP-003/run_20261123T193131Z",
